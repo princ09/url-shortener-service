@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>URL Shortener</title><link rel="stylesheet" href="theme.css"></head><body>
+<header><h1>URL Shortener</h1><span class="sub">Base62 codes · LRU cache · rate limiting · click analytics. Engine runs in your browser.</span></header>
+<main><div class="cols2"><div class="panel"><h2>Create</h2><div class="row"><input id="url" value="https://en.wikipedia.org/wiki/Base62" style="flex:1;min-width:220px"><input id="alias" placeholder="custom alias (optional)" style="width:170px"><button id="mk">Shorten</button></div><p id="out" class="mut"></p>
+<h2>Simulate traffic</h2><div class="row"><button class="sec" id="t100">100 redirects (skewed: hot links)</button><button class="sec" id="burst">Burst of 25 creates (rate limit)</button><label class="mut">cache size <input id="cs" type="number" value="5" min="1" max="50" style="width:60px"></label></div></div>
+<div class="panel"><h2>Metrics</h2><div id="m" style="font-size:16px"></div><h2 style="margin-top:12px">Click stats</h2><pre id="st">-</pre></div></div>
+<div class="panel"><h2>Links</h2><table id="tb"><thead><tr><th>Short</th><th>Target</th><th></th></tr></thead><tbody></tbody></table></div>
+<p class="mut">Codes are a bijective scramble of an incrementing ID in base62 (7 chars, no collisions, not sequential). Redirects: cache first, then store. Source: <a href="https://github.com/princ09/url-shortener-service">github.com/princ09/url-shortener-service</a></p></main>
+<script type="module">
+import { Shortener } from './shortener.js';
+const $=id=>document.getElementById(id); let S=new Shortener({cacheSize:5}); const esc=s=>String(s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+let last=null;
+function draw(){ const c=S.cache; $('m').innerHTML=`links <b>${S.db.size}</b> · clicks <b>${S.clicks.length}</b><br>cache hits <b class="up">${c.hits}</b> / misses <b class="dn">${c.misses}</b> (${c.hits+c.misses?Math.round(c.hits/(c.hits+c.misses)*100):0}% hit)`;
+ $('tb').tBodies[0].innerHTML=[...S.db.values()].slice(-15).reverse().map(r=>`<tr><td><a href="#" data-c="${r.code}">${S.baseUrl}${r.code}</a></td><td class="mut" style="text-align:left">${esc(r.url)}</td><td><button class="sec" data-s="${r.code}">stats</button></td></tr>`).join(''); }
+$('mk').onclick=()=>{ try{ S.cache.cap=+$('cs').value; const r=S.create($('url').value,{alias:$('alias').value||null}); last=r.code; $('out').innerHTML=`Created <b>${S.baseUrl}${r.code}</b>`; }catch(e){ $('out').textContent='Error '+(e.status||400)+': '+e.message; } draw(); };
+$('tb').onclick=e=>{ e.preventDefault(); const c=e.target.dataset.c, s=e.target.dataset.s; if(c){ const r=S.resolve(c,{country:['IN','US','DE'][Math.floor(Math.random()*3)]}); $('out').textContent=`GET /${c} -> ${r.status} from ${r.src} ${r.location||''}`; } if(s) $('st').textContent=JSON.stringify(S.stats(s),null,1); draw(); };
+$('t100').onclick=()=>{ S.cache.cap=+$('cs').value; if(S.db.size<8) for(let i=0;i<8;i++){ try{S.limiter.b.clear(); S.create('https://example.com/page/'+i);}catch{} } const codes=[...S.db.keys()]; for(let i=0;i<100;i++){ const idx=Math.floor(Math.pow(Math.random(),3)*codes.length); S.resolve(codes[idx],{country:['IN','US','DE'][i%3]}); } $('out').textContent='100 redirects sent (80% hit the first few links)'; draw(); };
+$('burst').onclick=()=>{ let ok=0,lim=0; for(let i=0;i<25;i++){ try{ S.create('https://example.com/burst/'+i+'-'+Math.random()); ok++; }catch(e){ if(e.status===429) lim++; } } $('out').textContent=`${ok} created, ${lim} rejected with 429 (token bucket: 10 burst, 5/s refill)`; draw(); };
+draw();
+</script></body></html>
