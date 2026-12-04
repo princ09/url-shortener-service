@@ -2,7 +2,8 @@
 
 Short links with collision-free base62 codes, custom aliases, expiry, an LRU cache in front of the store, per-user rate limiting (token bucket) and click analytics. Design write-up: [system-design-notebook](https://github.com/princ09/system-design-notebook/blob/main/designs/01-url-shortener.md).
 
-**Live demo (engine in browser):** https://princ09.github.io/url-shortener-service/
+**Live demo:** https://princ09.github.io/url-shortener-service/ (in-browser engine by default; switch "Engine" to use the real server)
+**Live API (Render free tier, cold start up to ~50 s, in-memory, shared by all visitors, resets on restart):** https://url-shortener-service-jdnc.onrender.com (`POST /v1/links`, `GET /:code` redirect, `GET /v1/links/:code/stats`, `GET /v1/links`)
 
 ## What is implemented (tested)
 - Code generation: incrementing ID, scrambled with a multiplicative permutation modulo 62^7, then base62 (7 chars). No collision checks needed, codes are not guessable-sequential.
